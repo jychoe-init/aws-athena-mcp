@@ -15,6 +15,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!infra/lib/
 lib64/
 parts/
 sdist/
@@ -193,4 +194,11 @@ Thumbs.db
 # Project specific
 *.log
 temp/
-tmp/ 
+tmp/
+
+# CDK
+infra/node_modules/
+infra/dist/
+infra/cdk.out/
+infra/**/*.js
+infra/**/*.d.ts
