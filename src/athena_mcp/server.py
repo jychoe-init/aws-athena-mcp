@@ -2,6 +2,7 @@
 AWS Athena MCP Server.
 
 Simple, clean MCP server for AWS Athena integration.
+Supports both stdio and HTTP (Streamable HTTP) transports.
 """
 
 import sys
@@ -13,55 +14,71 @@ from .config import Config
 from .tools import register_query_tools, register_schema_tools
 
 
-def create_server() -> FastMCP:
-    """Create and configure the AWS Athena MCP server."""
+def _log(msg: str) -> None:
+    """Log to stderr to avoid corrupting stdio MCP protocol on stdout."""
+    print(msg, file=sys.stderr)
 
-    # Load configuration
-    try:
-        config = Config.from_env()
-        print(f"✅ Configuration loaded: {config}")
-    except ValueError as e:
-        print(f"❌ Configuration error: {e}")
-        sys.exit(1)
+
+def create_server(config: Config) -> FastMCP:
+    """Create and configure the AWS Athena MCP server."""
 
     # Validate AWS credentials
     try:
         config.validate_aws_credentials()
-        print("✅ AWS credentials validated")
+        _log("AWS credentials validated")
     except ValueError as e:
-        print(f"❌ AWS credentials error: {e}")
+        _log(f"AWS credentials error: {e}")
         sys.exit(1)
 
-    # Create MCP server
     mcp: FastMCP = FastMCP(name="aws-athena-mcp", version="1.0.0")
-
-    # Create Athena client
     athena_client = AthenaClient(config)
 
-    # Register tools
     register_query_tools(mcp, athena_client)
     register_schema_tools(mcp, athena_client)
 
-    print("✅ MCP server created with tools:")
-    print("   • run_query - Execute SQL queries")
-    print("   • get_status - Check query status")
-    print("   • get_result - Get query results")
-    print("   • list_tables - List database tables")
-    print("   • describe_table - Get table schema")
+    # Health check route for HTTP transport
+    if config.transport == "http":
+        from starlette.requests import Request
+        from starlette.responses import JSONResponse
+
+        @mcp.custom_route("/health", methods=["GET"])
+        async def health_check(request: Request) -> JSONResponse:
+            return JSONResponse({"status": "healthy"})
+
+    _log("MCP server created with tools: run_query, get_status, get_result, list_tables, describe_table")
 
     return mcp
 
 
 def main() -> None:
     """Main entry point for the server."""
-    print("🚀 Starting AWS Athena MCP Server...")
+    _log("Starting AWS Athena MCP Server...")
 
-    # Create server
-    mcp = create_server()
+    try:
+        config = Config.from_env()
+    except ValueError as e:
+        _log(f"Configuration error: {e}")
+        sys.exit(1)
 
-    # Run server (stdio transport only for simplicity)
-    print("📡 Running MCP server with stdio transport")
-    mcp.run(transport="stdio")
+    _log(f"Configuration loaded: {config}")
+    mcp = create_server(config)
+
+    if config.transport == "http":
+        import uvicorn
+        from starlette.middleware import Middleware
+
+        from .middleware import ApiKeyMiddleware
+
+        asgi_middleware = []
+        if config.api_key:
+            asgi_middleware.append(Middleware(ApiKeyMiddleware, api_key=config.api_key))
+
+        app = mcp.http_app(middleware=asgi_middleware)
+        _log(f"Running MCP server with HTTP transport on {config.host}:{config.port}")
+        uvicorn.run(app, host=config.host, port=config.port)
+    else:
+        _log("Running MCP server with stdio transport")
+        mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":

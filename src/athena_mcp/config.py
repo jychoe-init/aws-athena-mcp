@@ -13,28 +13,27 @@ from typing import Optional
 class Config:
     """Configuration for AWS Athena MCP Server."""
 
-    # Required settings
-    s3_output_location: str
+    # Athena settings (s3_output_location or athena_workgroup required)
+    s3_output_location: Optional[str] = None
     aws_region: str = "us-east-1"
 
     # Optional settings
     athena_workgroup: Optional[str] = None
     timeout_seconds: int = 60
 
+    # HTTP transport settings
+    transport: str = "stdio"
+    host: str = "0.0.0.0"
+    port: int = 8000
+    api_key: Optional[str] = None
+
     @classmethod
     def from_env(cls) -> "Config":
         """Create configuration from environment variables."""
 
-        # Required environment variables
+        # S3 output location (optional if workgroup has output configured)
         s3_output_location = os.getenv("ATHENA_S3_OUTPUT_LOCATION")
-        if not s3_output_location:
-            raise ValueError(
-                "ATHENA_S3_OUTPUT_LOCATION environment variable is required. "
-                "Example: export ATHENA_S3_OUTPUT_LOCATION=s3://my-bucket/results/"
-            )
-
-        # Validate S3 path format
-        if not s3_output_location.startswith("s3://"):
+        if s3_output_location and not s3_output_location.startswith("s3://"):
             raise ValueError(
                 f"ATHENA_S3_OUTPUT_LOCATION must be a valid S3 path starting with 's3://'. "
                 f"Got: {s3_output_location}"
@@ -43,6 +42,14 @@ class Config:
         # Optional environment variables with defaults
         aws_region = os.getenv("AWS_REGION", "us-east-1")
         athena_workgroup = os.getenv("ATHENA_WORKGROUP")
+
+        # At least one of s3_output_location or athena_workgroup is required
+        if not s3_output_location and not athena_workgroup:
+            raise ValueError(
+                "Either ATHENA_S3_OUTPUT_LOCATION or ATHENA_WORKGROUP must be set. "
+                "Example: export ATHENA_S3_OUTPUT_LOCATION=s3://my-bucket/results/ "
+                "or export ATHENA_WORKGROUP=primary"
+            )
 
         # Parse timeout with validation
         timeout_str = os.getenv("ATHENA_TIMEOUT_SECONDS", "60")
@@ -57,11 +64,40 @@ class Config:
                 f"ATHENA_TIMEOUT_SECONDS must be a positive integer. Got: {timeout_str}"
             ) from e
 
+        # Transport settings
+        transport = os.getenv("MCP_TRANSPORT", "stdio")
+        if transport not in ("stdio", "http"):
+            raise ValueError(
+                f"MCP_TRANSPORT must be 'stdio' or 'http'. Got: {transport}"
+            )
+
+        host = os.getenv("MCP_HOST", "0.0.0.0")
+
+        port_str = os.getenv("MCP_PORT", "8000")
+        try:
+            port = int(port_str)
+            if port < 1 or port > 65535:
+                raise ValueError("Port must be between 1 and 65535")
+        except ValueError as e:
+            if "Port must be between" in str(e):
+                raise e
+            raise ValueError(f"MCP_PORT must be a valid port number. Got: {port_str}") from e
+
+        api_key = os.getenv("MCP_API_KEY")
+
+        # Cap timeout for HTTP mode (API Gateway has 30s integration timeout)
+        if transport == "http":
+            timeout_seconds = min(timeout_seconds, 25)
+
         return cls(
             s3_output_location=s3_output_location,
             aws_region=aws_region,
             athena_workgroup=athena_workgroup,
             timeout_seconds=timeout_seconds,
+            transport=transport,
+            host=host,
+            port=port,
+            api_key=api_key,
         )
 
     def validate_aws_credentials(self) -> None:
@@ -94,5 +130,7 @@ class Config:
             f"Config(s3_output_location={self.s3_output_location}, "
             f"aws_region={self.aws_region}, "
             f"athena_workgroup={self.athena_workgroup}, "
-            f"timeout_seconds={self.timeout_seconds})"
+            f"timeout_seconds={self.timeout_seconds}, "
+            f"transport={self.transport}, "
+            f"host={self.host}, port={self.port})"
         )

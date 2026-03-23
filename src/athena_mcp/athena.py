@@ -137,8 +137,13 @@ class AthenaClient:
             start_params = {
                 "QueryString": request.query,
                 "QueryExecutionContext": {"Database": sanitized_database},
-                "ResultConfiguration": {"OutputLocation": self.config.s3_output_location},
             }
+
+            # S3 output location is optional when workgroup has output configured
+            if self.config.s3_output_location:
+                start_params["ResultConfiguration"] = {
+                    "OutputLocation": self.config.s3_output_location
+                }
 
             if self.config.athena_workgroup:
                 start_params["WorkGroup"] = self.config.athena_workgroup
