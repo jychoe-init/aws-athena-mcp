@@ -137,7 +137,6 @@ class AthenaClient:
             start_params = {
                 "QueryString": request.query,
                 "QueryExecutionContext": {"Database": sanitized_database},
-                "ResultConfiguration": {"OutputLocation": self.config.s3_output_location},
             }
 
             if self.config.athena_workgroup:

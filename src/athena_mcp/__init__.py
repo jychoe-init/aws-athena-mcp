@@ -24,11 +24,11 @@ def Config() -> type["ConfigClass"]:
     return _Config
 
 
-def create_server() -> "FastMCP":
+def create_server(config: Any) -> "FastMCP":
     """Create and configure the AWS Athena MCP server."""
     from .server import create_server as _create_server
 
-    return _create_server()
+    return _create_server(config)
 
 
 def AthenaClient(config: Any) -> "AthenaClientClass":

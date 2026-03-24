@@ -103,7 +103,7 @@ class TestAthenaClient:
     def config(self):
         """Create test configuration."""
         return Config(
-            s3_output_location="s3://test-bucket/results/",
+
             aws_region="us-east-1",
             athena_workgroup="test-workgroup",
             timeout_seconds=30,
