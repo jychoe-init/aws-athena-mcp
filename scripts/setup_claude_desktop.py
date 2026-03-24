@@ -42,7 +42,7 @@ def create_config():
                 "command": "uvx",
                 "args": ["aws-athena-mcp"],
                 "env": {
-                    "ATHENA_S3_OUTPUT_LOCATION": s3_location,
+                    "ATHENA_WORKGROUP": workgroup,
                     "AWS_REGION": aws_region,
                     "ATHENA_WORKGROUP": workgroup,
                     "ATHENA_TIMEOUT_SECONDS": timeout

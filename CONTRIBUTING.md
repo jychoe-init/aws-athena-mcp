@@ -14,7 +14,7 @@ Thank you for your interest in contributing to the AWS Athena MCP Server! This d
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/ColeMurray/aws-athena-mcp.git
+   git clone https://github.com/jychoe-init/aws-athena-mcp.git
    cd aws-athena-mcp
    ```
 
@@ -31,7 +31,7 @@ Thank you for your interest in contributing to the AWS Athena MCP Server! This d
 
 4. **Set up environment variables**
    ```bash
-   export ATHENA_S3_OUTPUT_LOCATION=s3://your-test-bucket/results/
+   export ATHENA_WORKGROUP=primary
    export AWS_REGION=us-east-1
    ```
 

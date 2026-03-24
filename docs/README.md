@@ -25,8 +25,8 @@ Welcome to the AWS Athena MCP Server documentation!
 
 ### Support
 - **[Troubleshooting](../README.md#-troubleshooting)** - Common issues and solutions
-- **[GitHub Issues](https://github.com/ColeMurray/aws-athena-mcp/issues)** - Report bugs or request features
-- **[GitHub Discussions](https://github.com/ColeMurray/aws-athena-mcp/discussions)** - Community discussions
+- **[GitHub Issues](https://github.com/jychoe-init/aws-athena-mcp/issues)** - Report bugs or request features
+- **[GitHub Discussions](https://github.com/jychoe-init/aws-athena-mcp/discussions)** - Community discussions
 
 ## 🏗️ Project Structure
 

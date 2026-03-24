@@ -18,7 +18,7 @@ The AWS Athena MCP Server team takes security bugs seriously. We appreciate your
 
 Instead, please report them via GitHub's private vulnerability reporting feature:
 
-1. Go to the [Security tab](https://github.com/ColeMurray/aws-athena-mcp/security) of this repository
+1. Go to the [Security tab](https://github.com/jychoe-init/aws-athena-mcp/security) of this repository
 2. Click "Report a vulnerability"
 3. Fill out the vulnerability report form with as much detail as possible
 
@@ -135,4 +135,4 @@ The AWS Athena MCP Server includes several built-in security features:
 
 ### Contact
 
-For questions about this security policy or to report non-security issues, please use [GitHub Issues](https://github.com/ColeMurray/aws-athena-mcp/issues). 
+For questions about this security policy or to report non-security issues, please use [GitHub Issues](https://github.com/jychoe-init/aws-athena-mcp/issues). 
