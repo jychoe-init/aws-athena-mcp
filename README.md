@@ -1,546 +1,206 @@
-# AWS Athena MCP Server
+# AWS Athena MCP Server for DevOps Agent
 
-A simple, clean MCP (Model Context Protocol) server for AWS Athena integration. Execute SQL queries, discover schemas, and manage query executions through a standardized interface.
+> Forked from [ColeMurray/aws-athena-mcp](https://github.com/ColeMurray/aws-athena-mcp) and extended with Streamable HTTP transport, CDK deployment, and AWS DevOps Agent integration.
 
-## ✨ Features
+> For local MCP client usage (Claude Desktop, Cursor, etc.), see the [original repository](https://github.com/ColeMurray/aws-athena-mcp).
 
-- **Simple Setup** - Get running in under 5 minutes
-- **Clean Architecture** - Modular, well-tested, easy to understand
-- **Essential Tools** - Query execution and schema discovery
-- **Type Safe** - Full type hints and Pydantic models
-- **Async Support** - Built for performance with async/await
-- **Good Defaults** - Works out of the box with minimal configuration
+MCP (Model Context Protocol) server for AWS Athena, designed for remote deployment with [AWS DevOps Agent](https://aws.amazon.com/devops-agent/). Execute SQL queries, discover schemas, and manage query executions via Streamable HTTP with API Key authentication.
 
-## 🚀 Quick Start
+## Features
 
-### 1. Install
+- **Streamable HTTP Transport** - MCP protocol over HTTPS for remote MCP clients
+- **API Key Authentication** - ASGI middleware with timing-safe comparison (`hmac.compare_digest`)
+- **CDK Deployment** - One-command deployment to ECS Fargate + API Gateway
+- **Athena Managed Results** - No S3 bucket configuration needed with workgroup
+- **Docker Ready** - Multi-stage Dockerfile (linux/amd64) for ECS Fargate
 
-```bash
-# From PyPI with uv (recommended for Claude Desktop)
-uv tool install aws-athena-mcp
+## Architecture
 
-# From PyPI with pip
-pip install aws-athena-mcp
+![Architecture](docs/architecture.png)
 
-# Or from source
-git clone https://github.com/ColeMurray/aws-athena-mcp
-cd aws-athena-mcp
-pip install -e .
-```
+## MCP Server
 
-### 2. Configure
+### Available Tools
 
-Set the required environment variables:
+| Tool | Description | Parameters |
+|------|-------------|------------|
+| `run_query` | Execute SQL queries against Athena | `database`, `query`, `max_rows` |
+| `get_status` | Check query execution status | `query_execution_id` |
+| `get_result` | Retrieve completed query results | `query_execution_id`, `max_rows` |
+| `list_tables` | List all tables in a database | `database` |
+| `describe_table` | Get detailed table schema | `database`, `table_name` |
 
-```bash
-# Required
-export ATHENA_S3_OUTPUT_LOCATION=s3://your-bucket/athena-results/
-
-# Optional (with defaults)
-export AWS_REGION=us-east-1
-export ATHENA_WORKGROUP=primary
-export ATHENA_TIMEOUT_SECONDS=60
-```
-
-### 3. Run
-
-```bash
-# Start the MCP server (if installed with uv tool install)
-aws-athena-mcp
-
-# Or run directly with uv (without installing)
-uv tool run aws-athena-mcp
-
-# Or run directly with uvx (without installing)
-uvx aws-athena-mcp
-
-# Or run directly with Python
-python -m athena_mcp.server
-```
-
-That's it! The server is now running and ready to accept MCP connections.
-
-## 🤖 Claude Desktop Integration
-
-To use this MCP server with Claude Desktop:
-
-### 1. Install Claude Desktop
-Download and install [Claude Desktop](https://claude.ai/download) if you haven't already.
-
-### 2. Configure Claude Desktop
-Add the following configuration to your `claude_desktop_config.json`:
-
-**Location of config file:**
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-
-**Configuration (Option 1 - Using uvx - Recommended):**
-```json
-{
-  "mcpServers": {
-    "aws-athena-mcp": {
-      "command": "uvx",
-      "args": [
-        "aws-athena-mcp"
-      ],
-      "env": {
-        "ATHENA_S3_OUTPUT_LOCATION": "s3://your-bucket/athena-results/",
-        "AWS_REGION": "us-east-1",
-        "ATHENA_WORKGROUP": "primary",
-        "ATHENA_TIMEOUT_SECONDS": "60"
-      }
-    }
-  }
-}
-```
-
-**Configuration (Option 2 - Using installed tool):**
-```json
-{
-  "mcpServers": {
-    "aws-athena-mcp": {
-      "command": "aws-athena-mcp",
-      "env": {
-        "ATHENA_S3_OUTPUT_LOCATION": "s3://your-bucket/athena-results/",
-        "AWS_REGION": "us-east-1",
-        "ATHENA_WORKGROUP": "primary",
-        "ATHENA_TIMEOUT_SECONDS": "60"
-      }
-    }
-  }
-}
-```
-
-**Configuration (Option 3 - Using uv tool run):**
-```json
-{
-  "mcpServers": {
-    "aws-athena-mcp": {
-      "command": "uv",
-      "args": [
-        "tool",
-        "run",
-        "aws-athena-mcp"
-      ],
-      "env": {
-        "ATHENA_S3_OUTPUT_LOCATION": "s3://your-bucket/athena-results/",
-        "AWS_REGION": "us-east-1",
-        "ATHENA_WORKGROUP": "primary",
-        "ATHENA_TIMEOUT_SECONDS": "60"
-      }
-    }
-  }
-}
-```
-
-**Recommended approach:** Use Option 1 (uvx) for the most common MCP setup pattern. Option 2 (installed tool) offers better performance as it avoids package resolution on each startup.
-
-### 3. Set AWS Credentials
-Configure your AWS credentials using one of these methods:
-
-```bash
-# Method 1: Environment variables (add to your shell profile)
-export AWS_ACCESS_KEY_ID=your-access-key
-export AWS_SECRET_ACCESS_KEY=your-secret-key
-
-# Method 2: AWS CLI
-aws configure
-
-# Method 3: AWS Profile
-export AWS_PROFILE=your-profile
-```
-
-### 4. Restart Claude Desktop
-Restart Claude Desktop to load the new MCP server configuration.
-
-### 5. Verify Connection
-In Claude Desktop, you should now be able to:
-- Execute SQL queries against your Athena databases
-- List tables and describe schemas
-- Get query results and status
-
-**Example conversation:**
-```
-You: "List all tables in my 'analytics' database"
-Claude: I'll help you list the tables in your analytics database using the Athena MCP server.
-[Uses list_tables tool]
-```
-
-### 🛠️ Automated Setup (Alternative)
-
-For easier setup, you can use the included setup script:
-
-```bash
-# Clone the repository
-git clone https://github.com/ColeMurray/aws-athena-mcp
-cd aws-athena-mcp
-
-# Run the setup script
-python scripts/setup_claude_desktop.py
-```
-
-The script will:
-- Check if uv is installed
-- Guide you through configuration
-- Update your Claude Desktop config file
-- Verify AWS credentials
-- Provide next steps
-
-You can also copy the example configuration:
-```bash
-cp examples/claude_desktop_config.json ~/Library/Application\ Support/Claude/claude_desktop_config.json
-# Then edit the file to add your S3 bucket and AWS settings
-```
-
-## 🔧 Configuration
-
-The server uses environment variables for configuration:
+### Configuration
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `ATHENA_S3_OUTPUT_LOCATION` | ✅ | - | S3 path for query results |
-| `AWS_REGION` | ❌ | `us-east-1` | AWS region |
-| `ATHENA_WORKGROUP` | ❌ | `None` | Athena workgroup |
-| `ATHENA_TIMEOUT_SECONDS` | ❌ | `60` | Query timeout |
+| `ATHENA_WORKGROUP` | Yes | - | Athena workgroup (use managed query results) |
+| `AWS_REGION` | No | `us-east-1` | AWS region |
+| `ATHENA_TIMEOUT_SECONDS` | No | `60` | Query timeout (capped at 25s in HTTP mode) |
+| `MCP_TRANSPORT` | No | `stdio` | `stdio` or `http` |
+| `MCP_HOST` | No | `0.0.0.0` | HTTP bind address |
+| `MCP_PORT` | No | `8000` | HTTP port |
+| `MCP_API_KEY` | No | - | API key for authentication |
 
-### AWS Credentials
+### Security
 
-Configure AWS credentials using any of these methods:
+- **SQL Injection Protection** - Query validation blocks dangerous patterns (DROP, DELETE, etc.), 100KB size limit
+- **API Key Authentication** - `x-api-key` header with `hmac.compare_digest`. `/health` excluded for ECS health checks
+- **Streamable HTTP** - MCP protocol over HTTPS via API Gateway with TLS termination
 
-```bash
-# Method 1: Environment variables
-export AWS_ACCESS_KEY_ID=your-access-key
-export AWS_SECRET_ACCESS_KEY=your-secret-key
+## Deployment
 
-# Method 2: AWS CLI
-aws configure
+Deploy as a remote MCP server using CDK (TypeScript).
 
-# Method 3: AWS Profile
-export AWS_PROFILE=your-profile
-
-# Method 4: IAM roles (for EC2/Lambda)
-# No configuration needed
-```
-
-## 🔒 Security
-
-### Environment Variables
-
-**⚠️ NEVER commit credentials to version control!**
-
-Use the provided example file to set up your environment:
+### Prerequisites
 
 ```bash
-# Copy the example file
-cp examples/environment_variables.example .env
+# 1. Container runtime (CDK builds the Docker image)
+docker --version          # Docker
+# or
+finch --version           # Finch → export CDK_DOCKER=finch
 
-# Edit with your values
-nano .env
+# 2. Node.js 18+
+node --version
 
-# Make sure .env is in .gitignore (it already is)
-echo ".env" >> .gitignore
+# 3. AWS CDK CLI
+npm install -g aws-cdk
+
+# 4. AWS credentials
+aws sts get-caller-identity
+
+# 5. CDK bootstrap (once per account+region, requires admin)
+cdk bootstrap aws://ACCOUNT_ID/REGION
 ```
 
-### AWS Credentials Best Practices
-
-1. **Use IAM Roles** (recommended for production):
-   ```bash
-   # No credentials needed - uses instance/container role
-   export ATHENA_S3_OUTPUT_LOCATION=s3://your-bucket/results/
-   ```
-
-2. **Use AWS CLI profiles** (recommended for development):
-   ```bash
-   aws configure --profile athena-mcp
-   export AWS_PROFILE=athena-mcp
-   ```
-
-3. **Use temporary credentials** when possible:
-   ```bash
-   aws sts assume-role --role-arn arn:aws:iam::123456789012:role/AthenaRole \
-     --role-session-name athena-mcp-session
-   ```
-
-4. **Avoid long-term access keys** in environment variables
-
-### Required AWS Permissions
-
-Your AWS credentials need these minimum permissions:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "athena:StartQueryExecution",
-        "athena:GetQueryExecution", 
-        "athena:GetQueryResults",
-        "athena:ListWorkGroups",
-        "athena:GetWorkGroup"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "s3:GetObject",
-        "s3:PutObject",
-        "s3:DeleteObject"
-      ],
-      "Resource": "arn:aws:s3:::your-bucket/athena-results/*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "s3:ListBucket"
-      ],
-      "Resource": "arn:aws:s3:::your-bucket"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "glue:GetDatabase",
-        "glue:GetDatabases",
-        "glue:GetTable",
-        "glue:GetTables"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-### SQL Injection Protection
-
-The server includes built-in SQL injection protection:
-
-- **Query validation** - Dangerous patterns are blocked
-- **Input sanitization** - Database/table names are validated
-- **Query size limits** - Prevents resource exhaustion
-- **Parameterized queries** - When possible
-
-### Network Security
-
-For production deployments:
-
-- Use VPC endpoints for AWS services
-- Restrict network access to the MCP server
-- Use TLS for all communications
-- Monitor and log all queries
-
-### Monitoring and Auditing
-
-Enable CloudTrail logging for Athena:
-
-```json
-{
-  "eventVersion": "1.05",
-  "userIdentity": {...},
-  "eventTime": "2024-01-01T12:00:00Z",
-  "eventSource": "athena.amazonaws.com",
-  "eventName": "StartQueryExecution",
-  "resources": [...]
-}
-```
-
-## 🛠️ Available Tools
-
-The server provides these MCP tools:
-
-### Query Execution
-
-- **`run_query`** - Execute SQL queries against Athena
-- **`get_status`** - Check query execution status
-- **`get_result`** - Get results for completed queries
-
-### Schema Discovery
-
-- **`list_tables`** - List all tables in a database
-- **`describe_table`** - Get detailed table schema
-
-## 📖 Usage Examples
-
-### Basic Query Execution
-
-```python
-# Using the MCP client (pseudo-code)
-result = await mcp_client.call_tool("run_query", {
-    "database": "default",
-    "query": "SELECT * FROM my_table LIMIT 10",
-    "max_rows": 10
-})
-```
-
-### Schema Discovery
-
-```python
-# List tables
-tables = await mcp_client.call_tool("list_tables", {
-    "database": "default"
-})
-
-# Describe a table
-schema = await mcp_client.call_tool("describe_table", {
-    "database": "default",
-    "table_name": "my_table"
-})
-```
-
-### Handling Timeouts
-
-```python
-# Long-running query
-result = await mcp_client.call_tool("run_query", {
-    "database": "default",
-    "query": "SELECT COUNT(*) FROM large_table"
-})
-
-if "query_execution_id" in result:
-    # Query timed out, check status later
-    status = await mcp_client.call_tool("get_status", {
-        "query_execution_id": result["query_execution_id"]
-    })
-```
-
-## 🧪 Testing
-
-Test your configuration:
+### Step 1: Deploy
 
 ```bash
-# Test configuration and AWS connection
-python scripts/test_connection.py
-
-# Run the test suite
-pytest
-
-# Run with coverage
-pytest --cov=athena_mcp
+cd infra
+npm install
 ```
 
-## 🏗️ Development
+**Preview changes:**
+```bash
+npx cdk diff -c athenaWorkgroup=primary
+```
 
-### Setup Development Environment
+> **Recommended:** Enable [Athena managed query results](https://aws.amazon.com/blogs/big-data/introducing-managed-query-results-for-amazon-athena/) in your workgroup. This eliminates S3 bucket configuration and S3 write permissions. Results are automatically managed and deleted after 24 hours.
+
+**Deploy** (~10-15 min):
+```bash
+# With workgroup (Athena managed results)
+npx cdk deploy -c athenaWorkgroup=primary
+
+# With existing VPC
+npx cdk deploy \
+  -c athenaWorkgroup=primary \
+  -c vpcId=vpc-0abc123def456 \
+  -c privateSubnetIds=subnet-aaa,subnet-bbb
+```
+
+**Deployed resources:**
+
+| Resource | Description |
+|----------|-------------|
+| VPC (or existing) | 2 AZ, NAT Gateway |
+| ECS Fargate | MCP server container |
+| API Gateway HTTP API | Public HTTPS endpoint |
+| Secrets Manager | Auto-generated API Key (32 chars) |
+| IAM Roles | Athena / S3 / Glue permissions |
+| CloudWatch Logs | `/ecs/athena-mcp` (2 week retention) |
+| Cloud Map (SRV) + VPC Link | API Gateway → ECS routing with port |
+
+### Step 2: Verify Deployment
+
+```
+Outputs:
+AthenaMcpStack.McpEndpointUrl = https://abc123.execute-api.us-east-1.amazonaws.com
+AthenaMcpStack.ApiKeySecretArn = arn:aws:secretsmanager:us-east-1:123456789012:secret:xxx
+```
 
 ```bash
-# Clone and install in development mode
-git clone https://github.com/ColeMurray/aws-athena-mcp
+# Retrieve API Key
+aws secretsmanager get-secret-value \
+  --secret-id <ApiKeySecretArn> \
+  --query SecretString --output text
+
+# Health check
+curl https://<McpEndpointUrl>/health
+# {"status": "healthy"}
+
+# MCP endpoint test
+curl -X POST https://<McpEndpointUrl>/mcp \
+  -H "x-api-key: <API Key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}'
+```
+
+### Step 3: Register in DevOps Agent
+
+1. Open [AWS DevOps Agent Console](https://console.aws.amazon.com/aidevops/)
+2. **Capabilities** tab → **MCP Servers** → **Add**
+3. Enter:
+   - **Name**: `athena-mcp`
+   - **Endpoint URL**: `<McpEndpointUrl>/mcp`
+4. **Next** → Select **API Key** authentication
+5. Enter:
+   - **API Key Name**: `athena-mcp-key`
+   - **Header Name**: `x-api-key`
+   - **API Key Value**: (from Step 2)
+6. **Submit**
+7. **Agent Space** → **Capabilities** → **MCP Servers** → **Add** → select `athena-mcp` → allowlist tools
+
+### CDK Context Parameters
+
+**Athena:**
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `athenaWorkgroup` | Yes | - | Athena workgroup (use managed query results) |
+| `athenaTimeoutSeconds` | No | `25` | Query timeout (capped for API Gateway 30s limit) |
+
+**Network** (creates new VPC if not specified):
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `vpcId` | No | New VPC | Existing VPC ID |
+| `privateSubnetIds` | No | VPC private subnets | Comma-separated subnet IDs |
+
+### Cleanup
+
+```bash
+cd infra
+npx cdk destroy
+```
+
+### Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| `cdk bootstrap` fails | Check credentials: `aws sts get-caller-identity` |
+| Docker build fails | Ensure Docker/Finch running. Finch: `export CDK_DOCKER=finch` |
+| ECS task fails to start | Check CloudWatch Logs for error details |
+| Health check timeout | Verify Security Group port 8000, NAT Gateway status |
+| API Key 401 | Re-check value: `aws secretsmanager get-secret-value`, header: `x-api-key` |
+| Cloud Map no port | Ensure SRV DNS record type in Cloud Map service |
+
+## Development
+
+```bash
+git clone https://github.com/jychoe-init/aws-athena-mcp
 cd aws-athena-mcp
+python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-
-# Run tests
 pytest
-
-# Format code
-black src tests
-isort src tests
-
-# Type checking
-mypy src
 ```
 
-### Project Structure
-
-```
-aws-athena-mcp/
-├── src/athena_mcp/          # Main package
-│   ├── server.py            # MCP server
-│   ├── athena.py            # AWS Athena client
-│   ├── config.py            # Configuration
-│   └── models.py            # Data models
-├── src/tools/               # MCP tools
-│   ├── query.py             # Query tools
-│   └── schema.py            # Schema tools
-├── tests/                   # Test suite
-├── examples/                # Usage examples
-├── scripts/                 # Utility scripts
-└── docs/                    # Documentation
-```
-
-### Adding New Tools
-
-1. Create tool functions in `src/tools/`
-2. Register them in the appropriate module
-3. Add tests in `tests/`
-4. Update documentation
-
-Example:
-
-```python
-# In src/tools/query.py
-def register_query_tools(mcp, athena_client):
-    @mcp.tool()
-    async def my_new_tool(param: str) -> str:
-        """My new tool description."""
-        # Implementation here
-        return result
-```
-
-## 🔍 Troubleshooting
-
-### Common Issues
-
-**Configuration Error**
-```
-❌ Configuration error: ATHENA_S3_OUTPUT_LOCATION environment variable is required
-```
-**Solution**: Set the required environment variable:
-```bash
-export ATHENA_S3_OUTPUT_LOCATION=s3://your-bucket/results/
-```
-
-**AWS Credentials Error**
-```
-❌ AWS credentials error: AWS credentials not found
-```
-**Solution**: Configure AWS credentials (see Configuration section)
-
-**Permission Denied**
-```
-❌ AWS credentials error: AWS credentials are invalid or insufficient permissions
-```
-**Solution**: Ensure your AWS credentials have these permissions:
-- `athena:StartQueryExecution`
-- `athena:GetQueryExecution`
-- `athena:GetQueryResults`
-- `athena:ListWorkGroups`
-- `s3:GetObject`, `s3:PutObject` on your S3 bucket
-
-### Debug Mode
-
-Enable debug logging:
-
-```bash
-export PYTHONPATH=src
-python -c "
-import logging
-logging.basicConfig(level=logging.DEBUG)
-from athena_mcp.server import main
-main()
-"
-```
-
-## 📄 License
+## License
 
 MIT License - see [LICENSE](LICENSE) file for details.
 
-## 🤝 Contributing
+## Support
 
-Contributions welcome! Please read our [contributing guidelines](CONTRIBUTING.md) and:
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/ColeMurray/aws-athena-mcp/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/ColeMurray/aws-athena-mcp/discussions)
-- **Documentation**: [docs/](docs/)
-
----
-
-**Made with ❤️ for the MCP community**
+- **Issues**: [GitHub Issues](https://github.com/jychoe-init/aws-athena-mcp/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/jychoe-init/aws-athena-mcp/discussions)
