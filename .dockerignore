@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.pytest_cache
+.mypy_cache
+__pycache__
+tests/
+docs/
+examples/
+scripts/
+infra/
+skills/
+*.md
+LICENSE
+.env*
